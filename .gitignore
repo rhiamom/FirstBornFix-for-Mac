@@ -1,0 +1,17 @@
+# Publish only the fix itself. Everything else here is either game code
+# (Aspyr's binary, Ghidra databases and decompiles), other people's mods,
+# or local build output.
+/*
+!/.gitignore
+!/LICENSE
+!/README.md
+!/NOTES.md
+!/release/
+!/app/
+!/build/
+!/tools/
+/build/*
+!/build/release.sh
+/tools/*
+!/tools/fbf_patch.py
+.DS_Store
