@@ -236,3 +236,53 @@ Panels were paired with the portrait sent right after each one.
 - App front end: app/FirstBornFix.applescript, built by build/release.sh (Developer ID, hardened runtime, DMG, notarytool profile "clean-installer").
   - 2026-11-27: build and signing work. Notarization was refused with HTTP 403 "agreement missing or expired"; still refused right after the user accepted the agreement.
   - Later retry: notarized, stapled, Gatekeeper accepts the DMG and the app ("Notarized Developer ID"). Output: build/FirstBornFix-2.0.0.dmg.
+
+## Clean-install test (2026-11-27, paused for Shabbat)
+State of the Mac right now:
+- The Sims 2 was deleted and reinstalled from the App Store. It is a clean original:
+  - seal intact; Sims2XP_Exe sha256 fbaec138…
+  - launched fine unmodded
+- FirstBornFix is NOT installed on the game.
+  - /Library/Application Support/FirstBornFix/ holds the backup copy left by the failed attempts (harmless).
+- The user's in-bundle mods are NOT restored yet.
+  - 34 files are saved in bundle-mods/.
+  - Restore with: sudo zsh tools/bundle-mods.sh restore
+  - Do this only after the test, because it breaks the seal again.
+- Saves and Downloads (in the container) are intact.
+  - Extra backup: ~/Desktop/The Sims 2.zip (dated Nov 22).
+- Other test leftovers:
+  - FirstBornFix.app was copied to /Applications.
+  - App Management is turned ON for it in System Settings.
+  - The DMG is mounted, and a quarantined test copy is in ~/Downloads.
+
+Finding: on a clean, sealed install, macOS App Management blocks writing into the bundle.
+- The error is "cp: …Sims2XP_Exe.fbf-tmp: Operation not permitted", even as root.
+- The old modded copy wasn't protected because its seal was already broken.
+- Turning App Management on for FirstBornFix.app did NOT help.
+  - Likely cause: `do shell script … with administrator privileges` runs through a system helper, so macOS doesn't attribute the write to the applet.
+- Full Disk Access is irrelevant here: it controls reading private data, not modifying apps.
+
+Next steps:
+1. Terminal test. Run: sudo zsh ".../release/FirstBornFix.sh"
+   - If blocked: turn on App Management for Terminal, quit and reopen Terminal (⌘Q), retry.
+   - Then launch the game and check for the "damaged" dialog.
+2. If Terminal works, make 2.0.1:
+   - The app opens Terminal and runs the installer there (preferred), OR do the privileged copy differently.
+   - The installer probes for write permission BEFORE backing up and prints App Management guidance.
+   - The app gets an "Open Settings" button: x-apple.systempreferences:com.apple.preference.security?Privacy_AppBundles
+   - The DMG gets an Applications shortcut.
+   - The README gets the App Management step.
+   - Then a new notarized build.
+3. Restore the user's mods. Remove FirstBornFix.app from /Applications if not needed.
+4. GitHub release (the repo is pushed; no release yet).
+
+### Result (2026-11-28)
+- Installed from Terminal on the clean, sealed copy with sudo. It worked, and **the game launched fine: no "damaged" dialog.**
+- Terminal was NOT in App Management. It has Full Disk Access, which explains why it got through.
+  - Players' Terminals usually lack Full Disk Access, so they will probably need App Management turned on for Terminal. Not yet verified without Full Disk Access.
+- Decision: distribute as Terminal instructions plus FirstBornFix.sh. The app is shelved: its admin-helper route is blocked by App Management.
+- The user's mods are still NOT restored. Restore with: sudo zsh tools/bundle-mods.sh restore
+- Player-like test (2026-11-28):
+  - With Terminal's Full Disk Access OFF, even the uninstall of the already-patched game was blocked. App Management protects the App Store app whether or not it has been modified.
+  - With Full Disk Access OFF and App Management ON for Terminal (after quitting and reopening Terminal), install worked and the game launched fine.
+  - => Players need only App Management for Terminal, for install and uninstall alike.

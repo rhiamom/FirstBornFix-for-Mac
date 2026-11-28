@@ -1,5 +1,5 @@
 #!/bin/zsh
-# FirstBornFix for Mac v2.0
+# FirstBornFix for Mac v2.0.1
 # Fixes "First-Born Syndrome" in The Sims 2 Super Collection (Mac App Store, v1.2.5):
 # babies born after the first one in a play session no longer copy that baby's genes.
 #
@@ -43,6 +43,21 @@ sha()  { shasum -a 256 "$1" | awk '{print $1}'; }
 need_root() { [[ $EUID -eq 0 ]] || die "run it with sudo:  sudo zsh \"$SELF\"${1:+ $1}"; }
 game_closed() { ! pgrep -qf "Sims2XP_Exe|AppBundleExe" || die "quit The Sims 2 first"; }
 
+# macOS (Ventura and later) "App Management" protects unmodified App Store apps:
+# even sudo gets "Operation not permitted" unless Terminal is allowed.
+can_write_app() {
+  local probe="${EXE:h}/.fbf-probe"
+  if ! { : > "$probe"; } 2>/dev/null; then
+    die "macOS is protecting The Sims 2 from changes (App Management). Nothing was changed.
+To allow it, once:
+  1. Open System Settings > Privacy & Security > App Management.
+  2. Turn on Terminal (click + and choose Applications > Utilities > Terminal if it isn't listed).
+  3. Quit Terminal completely (Command-Q), open it again, and run the same command.
+You can turn Terminal off there again afterwards."
+  fi
+  rm -f "$probe"
+}
+
 read_hex() { xxd -p -s "$(( $2 ))" -l "$3" "$1" | tr -d '\n'; }
 
 # Patch the file in place. The input must be the untouched 1.2.5 file.
@@ -84,6 +99,7 @@ install() {
 (sha256 $cur). Nothing was changed."
   fi
 
+  can_write_app
   mkdir -p "$BACKUP_DIR"
   cp -p "$EXE" "$BACKUP"
   [[ "$(sha "$BACKUP")" == "$ORIG_SHA" ]] || die "backup did not verify; nothing was changed"
@@ -113,6 +129,7 @@ uninstall() {
   if [[ -f "$EXE" ]] && ! is_patched "$EXE"; then
     die "the game file isn't the FirstBornFix version (maybe the game was updated?). Nothing was changed."
   fi
+  can_write_app
   cp -p "$BACKUP" "$EXE.fbf-tmp" && mv -f "$EXE.fbf-tmp" "$EXE"
   chown root:wheel "$EXE"
   say "Original game file restored. FirstBornFix removed."
